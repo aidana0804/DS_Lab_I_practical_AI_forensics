@@ -1,0 +1,24 @@
+.env
+evidence/*
+logs/*
+!evidence/.gitkeep
+!logs/.gitkeep
+__pycache__/
+
+# Python virtual environment
+.venv/
+venv/
+
+# API keys and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local development
+.vscode/
+.idea/
+skydeskv1/

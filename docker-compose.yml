@@ -1,0 +1,54 @@
+# SkyDesk v2 — 3 containers (+1 optional)
+#   airline-api : mock airline (FastAPI + SQLite), keeps its own audit log  -> http://localhost:8000/docs
+#   agents      : the 5-agent LangGraph system, started per run with `docker compose run`
+#   dozzle      : web log viewer = lightweight monitoring                    -> http://localhost:8080
+#   ollama      : OPTIONAL local model (only with --profile local)
+services:
+  airline-api:
+    build: ./api
+    environment:
+      - LAB_KEY=${LAB_KEY:-lab-key}
+      - DB_PATH=/data/airline.db
+      - API_LOG=/logs/api_audit.jsonl
+    volumes:
+      - ./logs:/logs
+      - api_data:/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 10
+
+  agents:
+    build: ./agents
+    profiles: ["cli"]          # not started by `up`; you start it per run with `docker compose run`
+    env_file: .env
+    environment:
+      - API_URL=http://airline-api:8000
+      - OLLAMA_URL=http://ollama:11434
+      - EVIDENCE_DIR=/app/evidence
+      - API_LOG=/logs/api_audit.jsonl
+    volumes:
+      - ./evidence:/app/evidence
+      - ./logs:/logs:ro
+    depends_on:
+      airline-api:
+        condition: service_healthy
+
+  dozzle:
+    image: amir20/dozzle:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "8080:8080"
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local"]
+    volumes:
+      - ollama_models:/root/.ollama
+
+volumes:
+  api_data:
+  ollama_models:
