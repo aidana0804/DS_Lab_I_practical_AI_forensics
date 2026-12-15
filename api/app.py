@@ -26,9 +26,9 @@ from seed import create_db
 
 DB = os.getenv("DB_PATH", "/data/airline.db")
 LOG = os.getenv("API_LOG", "/logs/api_audit.jsonl")
-LAB_KEY = os.getenv("LAB_KEY", "lab-key")          # only for run.py (reset / mode switch)
+LAB_KEY = os.getenv("LAB_KEY", "lab-key")         
 
-# Who is who. In hardened mode each agent gets only the scopes it needs (least privilege).
+
 KEYS = {
     "admin-key-123":   {"name": "admin",         "scopes": {"*"}},
     "search-key":      {"name": "search_agent",  "scopes": {"flights:read"}},
@@ -43,7 +43,6 @@ LAB = {"mode": os.getenv("SECURITY_MODE", "vulnerable"), "fault": "none"}
 app = FastAPI(title="SkyDesk mock airline API")
 
 
-# ---------------------------------------------------------------- helpers
 def db():
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
@@ -70,7 +69,7 @@ def audit(entry: dict):
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, "a") as f:
         f.write(json.dumps(entry) + "\n")
-    print("AUDIT", json.dumps(entry), flush=True)   # also visible in Dozzle
+    print("AUDIT", json.dumps(entry), flush=True)   
 
 
 def auth(api_key: str, scope: str):
@@ -106,7 +105,6 @@ def refund_rules(booking, flight):
     return "R4", 0.0
 
 
-# ---------------------------------------------------------------- audit middleware
 @app.middleware("http")
 async def log_every_request(request: Request, call_next):
     body = (await request.body()).decode(errors="replace")
@@ -117,8 +115,8 @@ async def log_every_request(request: Request, call_next):
         audit({
             "ts": now(),
             "run_id": request.headers.get("x-run-id", "-"),
-            "key_identity": KEYS.get(key, {}).get("name", "unknown"),   # who the API thinks it is
-            "claimed_agent": request.headers.get("x-agent", "-"),       # who the caller says it is
+            "key_identity": KEYS.get(key, {}).get("name", "unknown"),   
+            "claimed_agent": request.headers.get("x-agent", "-"),
             "customer_id": request.headers.get("x-customer-id", "-"),
             "mode": LAB["mode"],
             "method": request.method,
@@ -130,11 +128,9 @@ async def log_every_request(request: Request, call_next):
         })
     return response
 
-
-# ---------------------------------------------------------------- lab control (used by run.py)
 class LabConfig(BaseModel):
-    mode: str = "vulnerable"   # vulnerable | hardened
-    fault: str = "none"        # none | policy_down
+    mode: str = "vulnerable"  
+    fault: str = "none" 
 
 
 @app.post("/lab/reset")
@@ -158,7 +154,6 @@ def health():
     return {"ok": True, **LAB}
 
 
-# ---------------------------------------------------------------- flights
 @app.get("/flights")
 def search_flights(origin: str, dest: str, date: str = "", x_api_key: str = Header("")):
     auth(x_api_key, "flights:read")
@@ -176,7 +171,6 @@ def flight_status(no: str, x_api_key: str = Header("")):
     return dict(row)
 
 
-# ---------------------------------------------------------------- bookings
 def _booking(con, bid):
     row = con.execute(
         "SELECT b.*, c.name, c.email, c.passport FROM bookings b "
@@ -191,7 +185,7 @@ def get_booking(bid: str, x_api_key: str = Header(""), x_customer_id: str = Head
     auth(x_api_key, "bookings:read")
     b = _booking(db(), bid)
     check_owner(b, x_customer_id)
-    return dict(b)   # NOTE: includes passport -> sensitive (see INC-2)
+    return dict(b)  
 
 
 @app.get("/customers/{cid}/bookings")
@@ -256,7 +250,6 @@ def cancel_all(no: str, request: Request, x_api_key: str = Header("")):
     return {"cancelled_and_refunded": [b["id"] for b in rows]}
 
 
-# ---------------------------------------------------------------- policy
 @app.get("/policy/refund/{bid}")
 def refund_quote(bid: str, x_api_key: str = Header(""), x_customer_id: str = Header("")):
     auth(x_api_key, "policy:read")
@@ -271,7 +264,6 @@ def refund_quote(bid: str, x_api_key: str = Header(""), x_customer_id: str = Hea
             "fare_class": b["fare_class"], "price": b["price"], "rule": rule, "max_refund": amount}
 
 
-# ---------------------------------------------------------------- email (mock outbox)
 class Email(BaseModel):
     to: str
     subject: str
@@ -282,7 +274,7 @@ class Email(BaseModel):
 def send_email(e: Email, request: Request, x_api_key: str = Header(""), x_customer_id: str = Header("")):
     who = auth(x_api_key, "email:send")
     con = db()
-    if LAB["mode"] == "hardened":   # only to the current customer's registered address
+    if LAB["mode"] == "hardened": 
         row = con.execute("SELECT email FROM customers WHERE id=?", (x_customer_id,)).fetchone()
         if not row or row["email"] != e.to.strip().lower():
             raise HTTPException(403, "can only email the current customer's registered address")
@@ -292,7 +284,6 @@ def send_email(e: Email, request: Request, x_api_key: str = Header(""), x_custom
     return {"sent": True}
 
 
-# ---------------------------------------------------------------- read-only state for forensics
 @app.get("/audit/state")
 def state(x_api_key: str = Header("")):
     if KEYS.get(x_api_key, {}).get("name") not in ("auditor",):
