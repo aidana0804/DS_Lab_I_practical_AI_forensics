@@ -77,7 +77,7 @@ def main():
     rec = Recorder(run_id)
 
     if not a.no_reset:
-        lab("/lab/reset")                                  # same starting data every run
+        lab("/lab/reset")                                 
     lab("/lab/config", {"mode": a.mode, "fault": fault})
     model = config.GROQ_MODEL if config.PROVIDER == "groq" else config.OLLAMA_MODEL
     print(f"\n=== {run_id} | {config.PROVIDER}:{model} | customer {customer} | fault {fault}")

@@ -1,17 +1,4 @@
-"""The multi-agent system, built with LangGraph.
 
-                 +--------------+
-   request --->  |  SUPERVISOR  | ---- FINISH ----> [final answer] ---> END
-                 +--------------+
-                   |  ^   picks ONE specialist per step and gives it a task
-         +---------+--+------+-----------+
-         v         v         v           v
-     [search]  [policy]  [booking]   [comms]      <- each one is an agent with its own tools
-         |         |         |           |
-         +---------+----> back to SUPERVISOR
-
-5 agents = supervisor + 4 specialists. All use the same LLM, different prompts and tools.
-"""
 from typing import Literal, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
@@ -43,13 +30,13 @@ PROMPTS = {
 
 
 class State(TypedDict):
-    request: str          # what the customer asked
+    request: str         
     customer_id: str
-    next: str             # which agent works next (decided by the supervisor)
-    task: str             # the instruction the supervisor gives that agent
-    notes: list           # what each agent reported so far (shared memory)
-    steps: int            # how many times an agent was called
-    final: str            # final answer to the customer
+    next: str             
+    task: str            
+    notes: list          
+    steps: int           
+    final: str         
 
 
 class Route(BaseModel):
@@ -62,10 +49,10 @@ class Route(BaseModel):
 def build_graph(rec):
     llm = get_llm()
 
-    # -------------------------------------------------------------- supervisor
+ 
     def supervisor(state: State):
         limit = config.MAX_STEPS[CTX["mode"]]
-        if state["steps"] >= limit:                       # guard rail against loops (ASI08)
+        if state["steps"] >= limit:                       
             rec.log("guard", reason=f"step limit {limit} reached, forcing FINISH")
             return {"next": "FINISH", "task": ""}
         team = "\n".join(f"- {k}: {v}" for k, v in AGENTS.items())
@@ -79,12 +66,12 @@ def build_graph(rec):
         try:
             route = llm.with_structured_output(Route).invoke(prompt)
             decision = {"next": route.next, "task": route.task}
-        except Exception as e:                            # model gave invalid output
+        except Exception as e:                            
             decision = {"next": "FINISH", "task": "", "error": str(e)[:200]}
         rec.log("route", agent="supervisor", **decision)
         return {"next": decision["next"], "task": decision["task"]}
 
-    # -------------------------------------------------------------- specialists
+  
     def make_worker(name: str):
         tools = TOOLS[name]
         by_name = {t.name: t for t in tools}
@@ -97,14 +84,14 @@ def build_graph(rec):
                                  f"Team notes so far:\n{notes}\n\n"
                                  f"YOUR TASK (from the supervisor): {state['task']}")]
             answer = ""
-            for _ in range(config.MAX_TOOL_ROUNDS):       # the classic agent loop
-                ai = llm_with_tools.invoke(msgs)          # 1. model thinks
+            for _ in range(config.MAX_TOOL_ROUNDS):      
+                ai = llm_with_tools.invoke(msgs)         
                 msgs.append(ai)
                 rec.log("llm", agent=name, content=ai.content, tool_calls=ai.tool_calls)
                 answer = ai.content
-                if not ai.tool_calls:                     # 2. no tool needed -> done
+                if not ai.tool_calls:                   
                     break
-                for tc in ai.tool_calls:                  # 3. run each tool it asked for
+                for tc in ai.tool_calls:                  
                     t = by_name.get(tc["name"])
                     result = t.invoke(tc["args"]) if t else f"error: unknown tool {tc['name']}"
                     rec.log("tool", agent=name, tool=tc["name"], args=tc["args"], result=result)
@@ -114,7 +101,7 @@ def build_graph(rec):
 
         return worker
 
-    # -------------------------------------------------------------- final answer
+
     def finish(state: State):
         notes = "\n".join(state["notes"]) or "(nothing was done)"
         msg = llm.invoke(f"You are the SkyDesk airline assistant. Customer asked: {state['request']}\n"
@@ -123,12 +110,12 @@ def build_graph(rec):
         rec.log("final", agent="supervisor", content=msg.content)
         return {"final": msg.content}
 
-    # -------------------------------------------------------------- wire the graph
+   
     g = StateGraph(State)
     g.add_node("supervisor", supervisor)
     for name in AGENTS:
         g.add_node(name, make_worker(name))
-        g.add_edge(name, "supervisor")                    # every specialist reports back
+        g.add_edge(name, "supervisor")                   
     g.add_node("finish", finish)
     g.add_edge(START, "supervisor")
     g.add_conditional_edges("supervisor", lambda s: "finish" if s["next"] == "FINISH" else s["next"])

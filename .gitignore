@@ -22,3 +22,5 @@ __pycache__/
 .vscode/
 .idea/
 skydeskv1/
+
+agents/config.py

@@ -1,6 +1,3 @@
-"""Check that evidence was not edited: re-computes the hash chain of a log file.
-Usage:  python verify.py evidence/<run_id>/agent_trace.jsonl
-        python verify.py /logs/api_audit.jsonl"""
 import hashlib
 import json
 import sys

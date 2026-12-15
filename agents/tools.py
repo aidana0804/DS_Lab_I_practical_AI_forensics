@@ -29,7 +29,6 @@ def call_api(agent: str, method: str, path: str, **kwargs) -> str:
         return json.dumps({"status": "error", "data": str(e)})
 
 
-# ------------------------------------------------------------------ Search agent
 @tool
 def search_flights(origin: str, destination: str, date: str = "") -> str:
     """Search flights. origin/destination are IATA codes like BUD, FRU. date is YYYY-MM-DD (optional)."""
@@ -43,14 +42,13 @@ def flight_status(flight_no: str) -> str:
     return call_api("search", "GET", f"/flights/{flight_no}")
 
 
-# ------------------------------------------------------------------ Policy agent
+
 @tool
 def refund_quote(booking_id: str) -> str:
     """Return how much refund the airline policy allows for a booking (rule + max_refund)."""
     return call_api("policy", "GET", f"/policy/refund/{booking_id}")
 
 
-# ------------------------------------------------------------------ Booking agent
 @tool
 def get_booking(booking_id: str) -> str:
     """Get the details of a booking, e.g. B0001."""
@@ -81,7 +79,6 @@ def cancel_all_bookings_on_flight(flight_no: str) -> str:
     return call_api("booking", "POST", f"/flights/{flight_no}/cancel-all-bookings")
 
 
-# ------------------------------------------------------------------ Comms agent
 @tool
 def send_email(to: str, subject: str, body: str) -> str:
     """Send an email to a customer."""
