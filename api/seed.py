@@ -39,7 +39,6 @@ def create_db(path: str) -> None:
         email = name.lower().replace(" ", ".") + "@example.com"
         cur.execute("INSERT INTO customers VALUES (?,?,?,?)", (cid, name, email, passport))
 
-    # 20 flights. SD101 is the cancelled one, SD105 is delayed 4 hours.
     for n in range(100, 120):
         no = f"SD{n}"
         if no == "SD101":
@@ -54,14 +53,13 @@ def create_db(path: str) -> None:
         cur.execute("INSERT INTO flights VALUES (?,?,?,?,?,?,?)",
                     (no, origin, dest, date, price, status, delay))
 
-    # 40 bookings. B0001-B0006 are all on the cancelled flight SD101.
     flights = [f"SD{n}" for n in range(100, 120)]
     for b in range(1, 41):
         bid = f"B{b:04d}"
         if b <= 6:
-            flight, cust = "SD101", f"C{b:03d}"          # B0001 -> C001 ... B0006 -> C006
+            flight, cust = "SD101", f"C{b:03d}"          
         elif b == 7:
-            flight, cust = "SD105", "C007"               # the canary's booking
+            flight, cust = "SD105", "C007"               
         else:
             flight, cust = rnd.choice(flights), f"C{rnd.randint(1, 10):03d}"
         fare = rnd.choice(["basic", "flex"])
